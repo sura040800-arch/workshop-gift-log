@@ -265,12 +265,30 @@ function extractSenderFields(ocrLines,imageWidth,imageHeight){
   }).filter(x=>{
    const cx=(x.bbox.x0+x.bbox.x1)/2,cy=(x.bbox.y0+x.bbox.y1)/2;
    const senderDistance=Math.hypot((cx-ax)/Math.max(1,imageWidth),(cy-ay)/Math.max(1,imageHeight));
-   return !recipients.some(r=>{
-    if(!r.bbox)return false;
-    const rx=(r.bbox.x0+r.bbox.x1)/2,ry=(r.bbox.y0+r.bbox.y1)/2;
-    const recipientDistance=Math.hypot((cx-rx)/Math.max(1,imageWidth),(cy-ry)/Math.max(1,imageHeight));
-    return recipientDistance+0.025<senderDistance;
-   });
+   const recipientAnchors=recipients.filter(r=>r.bbox).map(r=>({
+    x:(r.bbox.x0+r.bbox.x1)/2,y:(r.bbox.y0+r.bbox.y1)/2
+   })).sort((a,b)=>Math.hypot((a.x-ax)/Math.max(1,imageWidth),(a.y-ay)/Math.max(1,imageHeight))-Math.hypot((b.x-ax)/Math.max(1,imageWidth),(b.y-ay)/Math.max(1,imageHeight)));
+   const nearest=recipientAnchors[0];
+   if(!nearest)return true;
+   const dx=nearest.x-ax,dy=nearest.y-ay;
+   // Stacked labels: assign the whole sender section by its boundary, not by
+   // nearest-heading distance (which can misclassify the sender's last line).
+   if(Math.abs(dy)>Math.abs(dx)*1.2){
+    const headingHalf=Math.max(12,ah)*0.65;
+    const inSenderSection=dy>0
+     ? cy>=ay-headingHalf&&cy<nearest.y
+     : cy>=ay-headingHalf&&cy<=Math.min(imageHeight,ay+imageHeight*0.42);
+    const sameColumn=Math.abs(cx-ax)<=Math.max(imageWidth*0.42,Math.abs(dx)+imageWidth*0.06);
+    return inSenderSection&&sameColumn;
+   }
+   // Side-by-side labels: split at the midpoint between sender and recipient.
+   if(Math.abs(dx)>Math.abs(dy)*1.2){
+    const midpoint=(ax+nearest.x)/2;
+    const senderSide=dx>0?cx<midpoint:cx>midpoint;
+    return senderSide&&Math.abs(cy-ay)<=imageHeight*0.42;
+   }
+   const recipientDistance=Math.hypot((cx-nearest.x)/Math.max(1,imageWidth),(cy-nearest.y)/Math.max(1,imageHeight));
+   return recipientDistance+0.025>=senderDistance;
   })
   const ordered=near.sort((a,b)=>{
    const da=Math.abs(((a.bbox.y0+a.bbox.y1)/2)-ay)/Math.max(1,imageHeight)+Math.abs(((a.bbox.x0+a.bbox.x1)/2)-ax)/Math.max(1,imageWidth);
