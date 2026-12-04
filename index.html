@@ -231,12 +231,49 @@ function prepareOcrImages(file){
     for(let i=0;i<d.length;i+=4){const g=.299*d[i]+.587*d[i+1]+.114*d[i+2],v=Math.max(0,Math.min(255,(g-128)*1.32+128));d[i]=d[i+1]=d[i+2]=v}
     ec.putImageData(px,0,0);
     const marginX=Math.round(w*.06),marginY=Math.round(h*.06);
-    const rects=[[0,0,w,h],[0,0,Math.ceil(w/2)+marginX,Math.ceil(h/2)+marginY],[Math.floor(w/2)-marginX,0,Math.ceil(w/2)+marginX,Math.ceil(h/2)+marginY],[0,Math.floor(h/2)-marginY,Math.ceil(w/2)+marginX,Math.ceil(h/2)+marginY],[Math.floor(w/2)-marginX,Math.floor(h/2)-marginY,Math.ceil(w/2)+marginX,Math.ceil(h/2)+marginY]];
+    const rects=[[0,0,w,h],[0,0,Math.ceil(w/2)+marginX,Math.ceil(h/2)+marginY],[Math.floor(w/2)-marginX,0,Math.ceil(w/2)+marginX,Math.ceil(h/2)+marginY],[0,Math.floor(h/2)-marginY,Math.ceil(w/2)+marginX,Math.ceil(h/2)+marginY],[Math.floor(w/2)-marginX,Math.floor(h/2)-marginY,Math.ceil(w/2)+marginX,Math.ceil(h/2)+marginY],[Math.round(w*.07),Math.round(h*.55),Math.round(w*.45),Math.round(h*.24)],[Math.round(w*.02),Math.round(h*.55),Math.round(w*.50),Math.round(h*.24)],[Math.round(w*.025),Math.round(h*.40),Math.round(w*.56),Math.round(h*.43)],[Math.round(w*.025),Math.round(h*.48),Math.round(w*.56),Math.round(h*.34)]];
     const images=rects.map(([x,y,cw,ch],i)=>{
      if(i===0)return {canvas:enhanced,x:0,y:0,w,h,kind:"全体"};
      const c=document.createElement("canvas");c.width=cw;c.height=ch;c.getContext("2d").drawImage(base,x,y,cw,ch,0,0,cw,ch);
      return {canvas:c,x,y,w:cw,h:ch,kind:"部分"};
     });
+    // Handwritten sender names are often faint and occupy a narrow line.
+    // Add an enlarged high-contrast pass while retaining all full-panel passes.
+    const nameX=Math.round(w*.035),nameY=Math.round(h*.59),nameW=Math.min(w-nameX,Math.round(w*.53)),nameH=Math.min(h-nameY,Math.round(h*.18));
+    const nameCrop=document.createElement("canvas");nameCrop.width=nameW*2;nameCrop.height=nameH*2;
+    const nameCtx=nameCrop.getContext("2d",{willReadFrequently:true});
+    nameCtx.imageSmoothingEnabled=true;nameCtx.imageSmoothingQuality="high";
+    nameCtx.drawImage(base,nameX,nameY,nameW,nameH,0,0,nameCrop.width,nameCrop.height);
+    const namePixels=nameCtx.getImageData(0,0,nameCrop.width,nameCrop.height),nd=namePixels.data;
+    for(let i=0;i<nd.length;i+=4){
+     const gray=.299*nd[i]+.587*nd[i+1]+.114*nd[i+2];
+     const value=Math.max(0,Math.min(255,(gray-145)*1.65+145));
+     nd[i]=nd[i+1]=nd[i+2]=value;
+    }
+    nameCtx.putImageData(namePixels,0,0);
+    images.push({canvas:nameCrop,x:nameX,y:nameY,w:nameW,h:nameH,kind:"差出人名拡大",scale:2});
+    // A local adaptive threshold can reveal faint pen strokes on uneven paper.
+    const bw=document.createElement("canvas");bw.width=nameCrop.width;bw.height=nameCrop.height;
+    const bc=bw.getContext("2d",{willReadFrequently:true});
+    const src=nameCtx.getImageData(0,0,nameCrop.width,nameCrop.height),sd=src.data,ww=bw.width,hh=bw.height;
+    const gray=new Uint8Array(ww*hh),integral=new Float64Array((ww+1)*(hh+1));
+    for(let yy=0;yy<hh;yy++){
+     let row=0;
+     for(let xx=0;xx<ww;xx++){
+      const k=(yy*ww+xx)*4;gray[yy*ww+xx]=Math.round(.299*sd[k]+.587*sd[k+1]+.114*sd[k+2]);
+      row+=gray[yy*ww+xx];integral[(yy+1)*(ww+1)+xx+1]=integral[yy*(ww+1)+xx+1]+row;
+     }
+    }
+    const out=bc.createImageData(ww,hh),od=out.data,rad=18;
+    for(let yy=0;yy<hh;yy++)for(let xx=0;xx<ww;xx++){
+     const x0=Math.max(0,xx-rad),x1=Math.min(ww-1,xx+rad),y0=Math.max(0,yy-rad),y1=Math.min(hh-1,yy+rad);
+     const stride=ww+1,area=(x1-x0+1)*(y1-y0+1);
+     const sum=integral[(y1+1)*stride+x1+1]-integral[y0*stride+x1+1]-integral[(y1+1)*stride+x0]+integral[y0*stride+x0];
+     const v=gray[yy*ww+xx]<(sum/area)-7?0:255,k=(yy*ww+xx)*4;
+     od[k]=od[k+1]=od[k+2]=v;od[k+3]=255;
+    }
+    bc.putImageData(out,0,0);
+    images.push({canvas:bw,x:nameX,y:nameY,w:nameW,h:nameH,kind:"差出人名薄字補正",scale:2});
     URL.revokeObjectURL(url);resolve(images);
    }catch(err){URL.revokeObjectURL(url);reject(err)}
   };
@@ -265,12 +302,30 @@ function extractSenderFields(ocrLines,imageWidth,imageHeight){
   }).filter(x=>{
    const cx=(x.bbox.x0+x.bbox.x1)/2,cy=(x.bbox.y0+x.bbox.y1)/2;
    const senderDistance=Math.hypot((cx-ax)/Math.max(1,imageWidth),(cy-ay)/Math.max(1,imageHeight));
-   return !recipients.some(r=>{
-    if(!r.bbox)return false;
-    const rx=(r.bbox.x0+r.bbox.x1)/2,ry=(r.bbox.y0+r.bbox.y1)/2;
-    const recipientDistance=Math.hypot((cx-rx)/Math.max(1,imageWidth),(cy-ry)/Math.max(1,imageHeight));
-    return recipientDistance+0.025<senderDistance;
-   });
+   const recipientAnchors=recipients.filter(r=>r.bbox).map(r=>({
+    x:(r.bbox.x0+r.bbox.x1)/2,y:(r.bbox.y0+r.bbox.y1)/2
+   })).sort((a,b)=>Math.hypot((a.x-ax)/Math.max(1,imageWidth),(a.y-ay)/Math.max(1,imageHeight))-Math.hypot((b.x-ax)/Math.max(1,imageWidth),(b.y-ay)/Math.max(1,imageHeight)));
+   const nearest=recipientAnchors[0];
+   if(!nearest)return true;
+   const dx=nearest.x-ax,dy=nearest.y-ay;
+   // Stacked labels: assign the whole sender section by its boundary, not by
+   // nearest-heading distance (which can misclassify the sender's last line).
+   if(Math.abs(dy)>Math.abs(dx)*1.2){
+    const headingHalf=Math.max(12,ah)*0.65;
+    const inSenderSection=dy>0
+     ? cy>=ay-headingHalf&&cy<nearest.y
+     : cy>=ay-headingHalf&&cy<=Math.min(imageHeight,ay+imageHeight*0.42);
+    const sameColumn=Math.abs(cx-ax)<=Math.max(imageWidth*0.42,Math.abs(dx)+imageWidth*0.06);
+    return inSenderSection&&sameColumn;
+   }
+   // Side-by-side labels: split at the midpoint between sender and recipient.
+   if(Math.abs(dx)>Math.abs(dy)*1.2){
+    const midpoint=(ax+nearest.x)/2;
+    const senderSide=dx>0?cx<midpoint:cx>midpoint;
+    return senderSide&&Math.abs(cy-ay)<=imageHeight*0.42;
+   }
+   const recipientDistance=Math.hypot((cx-nearest.x)/Math.max(1,imageWidth),(cy-nearest.y)/Math.max(1,imageHeight));
+   return recipientDistance+0.025>=senderDistance;
   })
   const ordered=near.sort((a,b)=>{
    const da=Math.abs(((a.bbox.y0+a.bbox.y1)/2)-ay)/Math.max(1,imageHeight)+Math.abs(((a.bbox.x0+a.bbox.x1)/2)-ax)/Math.max(1,imageWidth);
@@ -285,7 +340,7 @@ function extractSenderFields(ocrLines,imageWidth,imageHeight){
   const addressLines=ordered.filter(x=>/(北海道|東京都|京都府|大阪府|.{2,3}県|市|区|郡|町|村|丁目|番地|大字)/.test(x.text)&&!/(電話|TEL|〒|郵便番号)/i.test(x.text));
   let address=addressLines.sort((a,b)=>a.bbox.y0-b.bbox.y0).map(x=>x.text.replace(/^(住所|ご住所|所在地)\s*[:：]?\s*/,"")).join("");
   address=address.replace(/[A-Za-z\[\]{}|_]+/g,"").replace(/[^一-龯ぁ-んァ-ヶー0-9０-９丁目番地号-]/g,"");
-  const nameLine=ordered.map(x=>({ ...x, clean:x.text.replace(/^(ご?依頼主様?|ご?依頼人様?|差出人|送り主|発送元|荷送人|sender|shipper|from)\s*[:：]?\s*/i,"").replace(/^[/|:\s-]*(?:FROM|SHIPPER|SENDER)?[/|:\s-]*/i,"").replace(/^(氏名|お名前|ご氏名|名前)\s*[:：]?\s*/,"").trim()})).filter(x=>x.clean&&!/(電話|TEL|〒|郵便番号|住所|ご住所|連絡先)/i.test(x.clean)&&!/(北海道|東京都|京都府|大阪府|.{2,3}県|市|区|郡|町|村|丁目|番地)/.test(x.clean)&&!/(?:〒\s*)?\d{3}\s*[-ー－]?\s*\d{4}/.test(x.clean)&&!/^0\d/.test(x.clean)&&(!find(x.text,senderTerms)||x.clean!==x.text)).sort((a,b)=>a.bbox.y0-b.bbox.y0);
+  const nameLine=ordered.map(x=>({ ...x, clean:x.text.replace(/^(ご?依頼主様?|ご?依頼人様?|差出人|送り主|発送元|荷送人|sender|shipper|from)\s*[:：]?\s*/i,"").replace(/^[/|:\s-]*(?:FROM|SHIPPER|SENDER)?[/|:\s-]*/i,"").replace(/^(氏名|お名前|ご氏名|名前)\s*[:：]?\s*/,"").trim()})).filter(x=>x.clean&&!/(電話|TEL|〒|郵便番号|住所|ご住所|連絡先)/i.test(x.clean)&&!/(北海道|東京都|京都府|大阪府|.{2,3}県|市|区|郡|町|村|丁目|番地)/.test(x.clean)&&!/(?:〒\s*)?\d{3}\s*[-ー－]?\s*\d{4}/.test(x.clean)&&!/^0\d/.test(x.clean)&&(!find(x.text,senderTerms)||x.clean!==x.text)&&!(/\b(?:SHIP|TRACK(?:ING)?|CODE|ORDER|INVOICE|CUSTOMER|BARCODE|NO\.?)\b/i.test(x.clean))&&!(/[A-Za-z].*\d{5,}|\d{5,}.*[A-Za-z]/.test(x.clean))).sort((a,b)=>a.bbox.y0-b.bbox.y0);
   const name=nameLine.map(x=>x.clean.replace(/[　 ]*(様|殿)$/,"")).join(" ").trim();
   const score=(zip?5:0)+(address?4:0)+(name?2:0)+(phone?2:0)+Math.round(Math.max(0,anchor.confidence)/25);
   candidates.push({marker:true,zip:zip?zip[1]+zip[2]:"",fields:{name,address,phone:phone||""},score});
@@ -314,10 +369,10 @@ $("addressScanFile").onchange=async e=>{
   const results=[];
   for(let n=0;n<images.length;n++){
    msg.textContent="伝票を欄ごとに読み取り中… "+(n+1)+"/"+images.length;
-   await worker.setParameters({preserve_interword_spaces:"1",user_defined_dpi:"300",tessedit_pageseg_mode:n===0?"11":"6"});
+   await worker.setParameters({preserve_interword_spaces:"1",user_defined_dpi:"300",tessedit_pageseg_mode:n===0?"11":images[n].kind==="差出人名拡大"?"7":"6"});
    const rr=await worker.recognize(images[n].canvas);
    const lines=(rr.data.lines||[]).map(line=>{
-    const b=line.bbox;return {text:line.text,bbox:b?{x0:b.x0+images[n].x,y0:b.y0+images[n].y,x1:b.x1+images[n].x,y1:b.y1+images[n].y}:null,confidence:line.confidence};
+    const b=line.bbox,sc=images[n].scale||1;return {text:line.text,bbox:b?{x0:b.x0/sc+images[n].x,y0:b.y0/sc+images[n].y,x1:b.x1/sc+images[n].x,y1:b.y1/sc+images[n].y}:null,confidence:line.confidence};
    });
    results.push(extractSenderFields(lines,images[0].w,images[0].h));
   }
