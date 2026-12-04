@@ -231,7 +231,7 @@ function prepareOcrImages(file){
     for(let i=0;i<d.length;i+=4){const g=.299*d[i]+.587*d[i+1]+.114*d[i+2],v=Math.max(0,Math.min(255,(g-128)*1.32+128));d[i]=d[i+1]=d[i+2]=v}
     ec.putImageData(px,0,0);
     const marginX=Math.round(w*.06),marginY=Math.round(h*.06);
-    const rects=[[0,0,w,h],[0,0,Math.ceil(w/2)+marginX,Math.ceil(h/2)+marginY],[Math.floor(w/2)-marginX,0,Math.ceil(w/2)+marginX,Math.ceil(h/2)+marginY],[0,Math.floor(h/2)-marginY,Math.ceil(w/2)+marginX,Math.ceil(h/2)+marginY],[Math.floor(w/2)-marginX,Math.floor(h/2)-marginY,Math.ceil(w/2)+marginX,Math.ceil(h/2)+marginY]];
+    const rects=[[0,0,w,h],[0,0,Math.ceil(w/2)+marginX,Math.ceil(h/2)+marginY],[Math.floor(w/2)-marginX,0,Math.ceil(w/2)+marginX,Math.ceil(h/2)+marginY],[0,Math.floor(h/2)-marginY,Math.ceil(w/2)+marginX,Math.ceil(h/2)+marginY],[Math.floor(w/2)-marginX,Math.floor(h/2)-marginY,Math.ceil(w/2)+marginX,Math.ceil(h/2)+marginY],[Math.round(w*.07),Math.round(h*.55),Math.round(w*.45),Math.round(h*.24)]];
     const images=rects.map(([x,y,cw,ch],i)=>{
      if(i===0)return {canvas:enhanced,x:0,y:0,w,h,kind:"全体"};
      const c=document.createElement("canvas");c.width=cw;c.height=ch;c.getContext("2d").drawImage(base,x,y,cw,ch,0,0,cw,ch);
