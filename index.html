@@ -237,6 +237,21 @@ function prepareOcrImages(file){
      const c=document.createElement("canvas");c.width=cw;c.height=ch;c.getContext("2d").drawImage(base,x,y,cw,ch,0,0,cw,ch);
      return {canvas:c,x,y,w:cw,h:ch,kind:"部分"};
     });
+    // Handwritten sender names are often faint and occupy a narrow line.
+    // Add an enlarged high-contrast pass while retaining all full-panel passes.
+    const nameX=Math.round(w*.035),nameY=Math.round(h*.59),nameW=Math.min(w-nameX,Math.round(w*.53)),nameH=Math.min(h-nameY,Math.round(h*.18));
+    const nameCrop=document.createElement("canvas");nameCrop.width=nameW*2;nameCrop.height=nameH*2;
+    const nameCtx=nameCrop.getContext("2d",{willReadFrequently:true});
+    nameCtx.imageSmoothingEnabled=true;nameCtx.imageSmoothingQuality="high";
+    nameCtx.drawImage(base,nameX,nameY,nameW,nameH,0,0,nameCrop.width,nameCrop.height);
+    const namePixels=nameCtx.getImageData(0,0,nameCrop.width,nameCrop.height),nd=namePixels.data;
+    for(let i=0;i<nd.length;i+=4){
+     const gray=.299*nd[i]+.587*nd[i+1]+.114*nd[i+2];
+     const value=Math.max(0,Math.min(255,(gray-145)*1.65+145));
+     nd[i]=nd[i+1]=nd[i+2]=value;
+    }
+    nameCtx.putImageData(namePixels,0,0);
+    images.push({canvas:nameCrop,x:nameX,y:nameY,w:nameW,h:nameH,kind:"差出人名拡大"});
     URL.revokeObjectURL(url);resolve(images);
    }catch(err){URL.revokeObjectURL(url);reject(err)}
   };
@@ -332,7 +347,7 @@ $("addressScanFile").onchange=async e=>{
   const results=[];
   for(let n=0;n<images.length;n++){
    msg.textContent="伝票を欄ごとに読み取り中… "+(n+1)+"/"+images.length;
-   await worker.setParameters({preserve_interword_spaces:"1",user_defined_dpi:"300",tessedit_pageseg_mode:n===0?"11":"6"});
+   await worker.setParameters({preserve_interword_spaces:"1",user_defined_dpi:"300",tessedit_pageseg_mode:n===0?"11":images[n].kind==="差出人名拡大"?"7":"6"});
    const rr=await worker.recognize(images[n].canvas);
    const lines=(rr.data.lines||[]).map(line=>{
     const b=line.bbox;return {text:line.text,bbox:b?{x0:b.x0+images[n].x,y0:b.y0+images[n].y,x1:b.x1+images[n].x,y1:b.y1+images[n].y}:null,confidence:line.confidence};
