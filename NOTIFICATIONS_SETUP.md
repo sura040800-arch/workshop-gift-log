@@ -4,7 +4,7 @@
    `supabase functions deploy send-gift-notification`
 3. Set Edge Function secrets:
    - `VAPID_PUBLIC_KEY`: `BEBGyp71oiuOu6ik2sU4rXuJjqB9_OBz_YuSd0jUaTLh7QeEyuGecZ_E9ppl8H_VpRdYJNn5EI3539RZJgQV-jI`
-   - `VAPID_PRIVATE_KEY`: `7QeEyuGecZ_E9ppl8H_VpRdYJNn5EI3539RZJgQV-jI` (store only as a Supabase secret; never commit it).
+   - `VAPID_PRIVATE_KEY`: use the private key provided separately to the project owner. Keep it only in Supabase secrets; never commit it to GitHub.
    - `VAPID_SUBJECT`: `https://sura040800-arch.github.io/workshop-gift-log/`
    The function also uses the standard Supabase `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY` environment variables.
 4. On each iPhone, add the app to the Home Screen, open it from the Home Screen, sign in, and enable notifications. iOS 16.4+ is required.
