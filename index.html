@@ -266,7 +266,7 @@ function prepareOcrImages(file){
     for(let i=0;i<d.length;i+=4){const g=.299*d[i]+.587*d[i+1]+.114*d[i+2],v=Math.max(0,Math.min(255,(g-128)*1.32+128));d[i]=d[i+1]=d[i+2]=v}
     ec.putImageData(px,0,0);
     const marginX=Math.round(w*.06),marginY=Math.round(h*.06);
-    const rects=[[0,0,w,h],[0,0,Math.ceil(w/2)+marginX,Math.ceil(h/2)+marginY],[Math.floor(w/2)-marginX,0,Math.ceil(w/2)+marginX,Math.ceil(h/2)+marginY],[0,Math.floor(h/2)-marginY,Math.ceil(w/2)+marginX,Math.ceil(h/2)+marginY],[Math.floor(w/2)-marginX,Math.floor(h/2)-marginY,Math.ceil(w/2)+marginX,Math.ceil(h/2)+marginY],[Math.round(w*.04),Math.round(h*.48),Math.round(w*.66),Math.round(h*.48)]];
+    const rects=[[0,0,w,h],[0,0,Math.ceil(w/2)+marginX,Math.ceil(h/2)+marginY],[Math.floor(w/2)-marginX,0,Math.ceil(w/2)+marginX,Math.ceil(h/2)+marginY],[0,Math.floor(h/2)-marginY,Math.ceil(w/2)+marginX,Math.ceil(h/2)+marginY],[Math.floor(w/2)-marginX,Math.floor(h/2)-marginY,Math.ceil(w/2)+marginX,Math.ceil(h/2)+marginY],[Math.round(w*.04),Math.round(h*.48),Math.round(w*.66),Math.round(h*.48)],[Math.round(w*.025),Math.round(h*.12),Math.round(w*.38),Math.round(h*.82)]];
     const images=rects.map(([x,y,cw,ch],i)=>{
      if(i===0)return {canvas:enhanced,x:0,y:0,w,h,kind:"全体"};
      const c=document.createElement("canvas");c.width=cw;c.height=ch;c.getContext("2d").drawImage(base,x,y,cw,ch,0,0,cw,ch);
@@ -281,13 +281,13 @@ function prepareOcrImages(file){
 function extractSenderFields(ocrLines,imageWidth,imageHeight){
  const norm=v=>String(v||"").normalize("NFKC").replace(/[　\t]+/g," ").replace(/[‐‑‒–—―ー]/g,"-").trim();
  const compact=v=>v.replace(/\s/g,"").toLowerCase();
- const senderTerms=["ご依頼主","依頼主","ご依頼人","依頼人","差出人","送り主","送主","発送元","発送人","荷送人","荷主","ご発送主","発送主","sender","shipper","from"];
+ const senderTerms=["ご依頼主控","ご依頼主","依頼主","ご依頼人","依頼人","差出人","送り主","送主","発送元","発送人","荷送人","荷主","ご発送主","発送主","ご依頼主様","sender","shipper","from"];
  const recipientTerms=["お届け先","届け先","配達先","送付先","宛先","お受取人","受取人","配送先","recipient","to:"];
  const find=(v,terms)=>terms.find(t=>compact(v).includes(compact(t)));
  const lines=ocrLines.map((x,i)=>({text:norm(typeof x==="string"?x:x.text),bbox:x?.bbox||null,confidence:Number(x?.confidence)||0,index:i})).filter(x=>x.text);
  const anchors=lines.filter(x=>find(x.text,senderTerms));
- // 伝票の種類によって「ご依頼主」ラベルがOCRで欠落するため、下側左寄りの差出人欄を補助的に解析する。
- if(!anchors.length)anchors.push({text:"差出人欄候補",bbox:{x0:imageWidth*.05,y0:imageHeight*.62,x1:imageWidth*.62,y1:imageHeight*.88},confidence:0,synthetic:true});
+ // ラベルが読み取れない伝票向けに、下側左寄り・左側縦長の両方を候補にする。
+ if(!anchors.length){anchors.push({text:"差出人欄候補（下部）",bbox:{x0:imageWidth*.04,y0:imageHeight*.60,x1:imageWidth*.62,y1:imageHeight*.90},confidence:0,synthetic:true});anchors.push({text:"差出人欄候補（左側）",bbox:{x0:imageWidth*.025,y0:imageHeight*.20,x1:imageWidth*.36,y1:imageHeight*.88},confidence:0,synthetic:true});}
  const recipients=lines.filter(x=>find(x.text,recipientTerms));
  const candidates=[];
  for(const anchor of anchors){
@@ -355,7 +355,7 @@ $("addressScanFile").onchange=async e=>{
   const results=[];
   for(let n=0;n<ocrImages.length;n++){
    msg.textContent="伝票を欄ごとに読み取り中… "+(n+1)+"/"+ocrImages.length;
-   await worker.setParameters({preserve_interword_spaces:"1",user_defined_dpi:"300",tessedit_pageseg_mode:n===0?"11":"6"});
+   await worker.setParameters({preserve_interword_spaces:"1",user_defined_dpi:"300",tessedit_pageseg_mode:(n===0||n===6)?"11":"6"});
    const rr=await worker.recognize(ocrImages[n].canvas);
    const lines=(rr.data.lines||[]).map(line=>{
     const b=line.bbox;return {text:line.text,bbox:b?{x0:b.x0+ocrImages[n].x,y0:b.y0+ocrImages[n].y,x1:b.x1+ocrImages[n].x,y1:b.y1+ocrImages[n].y}:null,confidence:line.confidence};
