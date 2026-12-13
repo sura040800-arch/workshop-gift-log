@@ -286,8 +286,8 @@ function extractSenderFields(ocrLines,imageWidth,imageHeight){
  const find=(v,terms)=>terms.find(t=>compact(v).includes(compact(t)));
  const lines=ocrLines.map((x,i)=>({text:norm(typeof x==="string"?x:x.text),bbox:x?.bbox||null,confidence:Number(x?.confidence)||0,index:i})).filter(x=>x.text);
  const anchors=lines.filter(x=>find(x.text,senderTerms));
- // ラベルが読み取れない伝票向けに、下側左寄り・左側縦長の両方を候補にする。
- if(!anchors.length){anchors.push({text:"差出人欄候補（下部）",bbox:{x0:imageWidth*.04,y0:imageHeight*.60,x1:imageWidth*.62,y1:imageHeight*.90},confidence:0,synthetic:true});anchors.push({text:"差出人欄候補（左側）",bbox:{x0:imageWidth*.025,y0:imageHeight*.20,x1:imageWidth*.36,y1:imageHeight*.88},confidence:0,synthetic:true});}
+ // 差出人ラベルを確認できない場合、位置の推測だけで宛先を差出人として採用しない。
+ if(!anchors.length)return {marker:false,fields:{name:"",address:"",phone:""},score:0};
  const recipients=lines.filter(x=>find(x.text,recipientTerms));
  const candidates=[];
  for(const anchor of anchors){
@@ -297,7 +297,7 @@ function extractSenderFields(ocrLines,imageWidth,imageHeight){
   const near=lines.filter(x=>{
    if(!x.bbox)return false;
    const cx=(x.bbox.x0+x.bbox.x1)/2,cy=(x.bbox.y0+x.bbox.y1)/2;
-   return Math.abs(cy-ay)<=Math.max(imageHeight*.24,ah*18)&&Math.abs(cx-ax)<=imageWidth*.48;
+   return Math.abs(cy-ay)<=Math.max(imageHeight*.12,ah*2)&&Math.abs(cx-ax)<=imageWidth*.35;
   }).filter(x=>{
    const cx=(x.bbox.x0+x.bbox.x1)/2,cy=(x.bbox.y0+x.bbox.y1)/2;
    const senderDistance=Math.hypot((cx-ax)/Math.max(1,imageWidth),(cy-ay)/Math.max(1,imageHeight));
