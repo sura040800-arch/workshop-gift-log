@@ -270,7 +270,9 @@ function prepareOcrImages(file){
      // 送り状3社の差出人欄を個別に切り出す（左側ラベルを含める）。
      [Math.round(w*.095),Math.round(h*.49),Math.round(w*.36),Math.round(h*.23)], // ヤマト
      [Math.round(w*.22),Math.round(h*.42),Math.round(w*.36),Math.round(h*.27)], // 日本郵便
-     [Math.round(w*.08),Math.round(h*.50),Math.round(w*.40),Math.round(h*.27)]]; // 佐川
+     [Math.round(w*.08),Math.round(h*.50),Math.round(w*.40),Math.round(h*.27)],
+     // ヤマトの「FROM / Shipper's address」欄。郵便番号から氏名までを一括で含める。
+     [Math.round(w*.15),Math.round(h*.60),Math.round(w*.60),Math.round(h*.29)]]; // 佐川
     const images=rects.map(([x,y,cw,ch],i)=>{
      if(i===0)return {canvas:enhanced,x:0,y:0,w,h,kind:"全体"};
      const c=document.createElement("canvas");c.width=cw;c.height=ch;const cc=c.getContext("2d",{willReadFrequently:true});cc.imageSmoothingEnabled=true;cc.imageSmoothingQuality="high";cc.drawImage(base,x,y,cw,ch,0,0,cw,ch);
@@ -304,6 +306,9 @@ function extractSenderFields(ocrLines,imageWidth,imageHeight){
    }else{
     region={x0:Math.max(0,ab.x1-imageWidth*.008),x1:Math.min(imageWidth,ab.x1+imageWidth*.34),y0:Math.max(0,ab.y0-imageHeight*.025),y1:Math.min(imageHeight,ab.y1+imageHeight*.035)};
    }
+  }else if(/shipper/i.test(anchor.text)){
+   // 「Shipper's address」は差出人欄の住所見出し。直上の郵便番号・電話欄も同じ枠として含める。
+   region={x0:Math.max(0,ab.x0-imageWidth*.06),x1:Math.min(imageWidth,ab.x1+imageWidth*.48),y0:Math.max(0,ab.y0-imageHeight*.13),y1:Math.min(imageHeight,ab.y1+imageHeight*.22)};
   }else{
    // 横書きラベル：ラベル直下の枠内に限定。
    region={x0:Math.max(0,ab.x0-imageWidth*.04),x1:Math.min(imageWidth,ab.x1+imageWidth*.58),y0:Math.max(0,ab.y0-imageHeight*.025),y1:Math.min(imageHeight,ab.y1+imageHeight*.20)};
