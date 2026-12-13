@@ -327,7 +327,7 @@ function extractSenderFields(ocrLines,imageWidth,imageHeight){
    .sort((a,b)=>b.confidence-a.confidence);
   const name=nameCandidates[0]?.clean||"";
   // 郵便番号または電話番号と住所が同じ差出人枠から取れた候補だけを採用。
-  if(!address||(!zip&&!phone))continue;
+  if(!address||(!zip&&!phone&&!name))continue; // 電話欄が空欄の送り状でも、住所と氏名が読めていれば候補を表示する。
   const score=(zip?5:0)+(address?4:0)+(name?2:0)+(phone?2:0)+Math.round(Math.max(0,anchor.confidence)/25);
   candidates.push({marker:true,zip:zip?zip[1]+zip[2]:"",fields:{name,address,phone},score});
  }
@@ -368,7 +368,7 @@ $("addressScanFile").onchange=async e=>{
   }
   const best=results.sort((a,b)=>b.score-a.score)[0]||{marker:false,fields:{}};
   if(!best.marker){
-   $("zipmsg").textContent="差出人欄の郵便番号を特定できませんでした。";
+   $("zipmsg").textContent="差出人欄の郵便番号は読み取れませんでした。住所・氏名など、読み取れた項目だけ確認してください。";
    msg.textContent="伝票の文字は読み取りましたが、ご依頼主欄を確実に特定できませんでした。誤入力防止のため、郵便番号を含め入力欄は変更していません。";
    return;
   }
