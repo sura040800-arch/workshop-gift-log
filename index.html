@@ -283,8 +283,8 @@ function prepareOcrImages(file){
  });
 }
 function extractSenderFields(ocrLines,imageWidth,imageHeight){
- const norm=v=>String(v||"").normalize("NFKC").replace(/[　\\t]+/g," ").replace(/[‐‑‒–—―ー]/g,"-").trim();
- const compact=v=>v.replace(/\\s/g,"").toLowerCase();
+ const norm=v=>String(v||"").normalize("NFKC").replace(/[　\t]+/g," ").replace(/[‐‑‒–—―ー]/g,"-").trim();
+ const compact=v=>v.replace(/\s/g,"").toLowerCase();
  const senderTerms=["ご依頼主控","ご依頼主","依頼主","ご依頼人","依頼人","差出人","送り主","送主","発送元","発送人","荷送人","荷主","ご発送主","発送主","ご依頼主様","sender","shipper","from"];
  const find=(v,terms)=>terms.find(t=>compact(v).includes(compact(t)));
  const lines=ocrLines.map((x,i)=>({text:norm(typeof x==="string"?x:x.text),bbox:x?.bbox||null,confidence:Number(x?.confidence)||0,index:i})).filter(x=>x.text&&x.bbox);
@@ -314,15 +314,15 @@ function extractSenderFields(ocrLines,imageWidth,imageHeight){
    if(x.index===anchor.index)return false;
    return true;
   });
-  const zipLine=near.find(x=>!/(電話|TEL|☎|連絡先)/i.test(x.text)&&/(?:〒|郵便番号|\\b\\d{3}\\s*[-ー－]?\\s*\\d{4}\\b)/.test(x.text));
-  const zip=zipLine?.text.match(/(?:〒\\s*)?(\\d{3})\\s*[-ー－]?\\s*(\\d{4})\\b/);
-  const phoneLine=near.find(x=>/(電話|TEL|☎|連絡先)/i.test(x.text)&&/^0\\d{9,10}$/.test(x.text.replace(/\\D/g,"")))||
+  const zipLine=near.find(x=>!/(電話|TEL|☎|連絡先)/i.test(x.text)&&/(?:〒|郵便番号|\b\d{3}\s*[-ー－]?\s*\d{4}\b)/.test(x.text));
+  const zip=zipLine?.text.match(/(?:〒\s*)?(\d{3})\s*[-ー－]?\s*(\d{4})\b/);
+  const phoneLine=near.find(x=>/(電話|TEL|☎|連絡先)/i.test(x.text)&&/^0\d{9,10}$/.test(x.text.replace(/\D/g,"")))||
    near.find(x=>/^0(?:[0-9０-９][ -ー－]?){9,11}$/.test(x.text.replace(/[()（）]/g,"").trim())&&/[-ー－]/.test(x.text));
-  const phone=phoneLine?phoneLine.text.replace(/\\D/g,""):"";
+  const phone=phoneLine?phoneLine.text.replace(/\D/g,""):"";
   const addressLines=near.filter(x=>/(北海道|東京都|京都府|大阪府|.{2,3}県|市|区|郡|町|村|丁目|番地|大字)/.test(x.text)&&!/(電話|TEL|〒|郵便番号)/i.test(x.text));
-  let address=addressLines.sort((a,b)=>a.bbox.y0-b.bbox.y0||a.bbox.x0-b.bbox.x0).map(x=>x.text.replace(/^(住所|ご住所|所在地)\\s*[:：]?\\s*/,"")).join("");
-  address=address.replace(/[A-Za-z\\[\\]{}|_]+/g,"").replace(/[^一-龯ぁ-んァ-ヶー0-9０-９丁目番地号-]/g,"");
-  const nameCandidates=near.map(x=>({...x,clean:x.text.replace(/^(ご?依頼主様?|ご?依頼人様?|差出人|送り主|発送元|荷送人|sender|shipper|from)\\s*[:：]?\\s*/i,"").replace(/[　 ]*(様|殿)$/,"").trim()}))
+  let address=addressLines.sort((a,b)=>a.bbox.y0-b.bbox.y0||a.bbox.x0-b.bbox.x0).map(x=>x.text.replace(/^(住所|ご住所|所在地)\s*[:：]?\s*/,"")).join("");
+  address=address.replace(/[A-Za-z\[\]{}|_]+/g,"").replace(/[^一-龯ぁ-んァ-ヶー0-9０-９丁目番地号-]/g,"");
+  const nameCandidates=near.map(x=>({...x,clean:x.text.replace(/^(ご?依頼主様?|ご?依頼人様?|差出人|送り主|発送元|荷送人|sender|shipper|from)\s*[:：]?\s*/i,"").replace(/[　 ]*(様|殿)$/,"").trim()}))
    .filter(x=>x.clean&&x.clean.length<=30&&!/[0-9０-９]{2,}/.test(x.clean)&&!/(お問合せ|お問い合わせ|問合せ|伝票番号|送り状番号|受付番号|お問い合わせ番号|お客様番号|お客様コード|発行日|取扱店|営業所|電話|TEL|〒|郵便番号|住所|ご住所|連絡先|運送料|一万円|未満|品名|商品名|個口|発店|コード|お届け|時間帯|午前|午後|指定|宅急便|発払|シングル)/i.test(x.clean)&&!/(北海道|東京都|京都府|大阪府|.{2,3}県|市|区|郡|町|村|丁目|番地)/.test(x.clean))
    .sort((a,b)=>b.confidence-a.confidence);
   const name=nameCandidates[0]?.clean||"";
