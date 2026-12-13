@@ -28,8 +28,10 @@ Deno.serve(async (req) => {
     if (typeof gift_id !== "string") return new Response(JSON.stringify({ error: "gift_id is required" }), { status: 400, headers: { ...cors, "Content-Type": "application/json" } });
 
     const admin = createClient(url, serviceKey);
-    const { data: gift, error: giftError } = await admin.from("gifts").select("id,item_name,received_date").eq("id", gift_id).maybeSingle();
+    const { data: gift, error: giftError } = await admin.from("gifts").select("id,item_name,received_date,created_by,notification_sent_at").eq("id", gift_id).maybeSingle();
     if (giftError || !gift) return new Response(JSON.stringify({ error: "Gift record not found" }), { status: 404, headers: { ...cors, "Content-Type": "application/json" } });
+    if (gift.created_by !== authData.user.id) return new Response(JSON.stringify({ error: "You can only notify for a record you just created" }), { status: 403, headers: { ...cors, "Content-Type": "application/json" } });
+    if (gift.notification_sent_at) return new Response(JSON.stringify({ sent: 0, message: "Notification already sent" }), { headers: { ...cors, "Content-Type": "application/json" } });
 
     const { data: targets, error: targetError } = await admin.from("staff_profiles").select("user_id").eq("is_active", true).eq("notification_enabled", true);
     if (targetError) throw targetError;
@@ -61,6 +63,7 @@ Deno.serve(async (req) => {
       }
     }));
     if (expired.length) await admin.from("push_subscriptions").delete().in("id", expired);
+    if (sent > 0) await admin.from("gifts").update({ notification_sent_at: new Date().toISOString() }).eq("id", gift.id).is("notification_sent_at", null);
     return new Response(JSON.stringify({ sent, attempted: subscriptions.length, expired: expired.length }), { headers: { ...cors, "Content-Type": "application/json" } });
   } catch (error) {
     console.error(error);
