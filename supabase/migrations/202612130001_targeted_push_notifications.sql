@@ -26,3 +26,12 @@ create policy "Staff manage own push subscriptions"
   with check (user_id = auth.uid() and public.is_gift_staff_active());
 
 -- Service role only reads subscriptions when sending a notification.
+
+-- Bind new records to the authenticated creator so the push endpoint cannot
+-- be used by another staff member to re-notify arbitrary historical records.
+alter table public.gifts
+  add column if not exists created_by uuid references auth.users(id),
+  add column if not exists notification_sent_at timestamptz;
+
+alter table public.gifts
+  alter column created_by set default auth.uid();
