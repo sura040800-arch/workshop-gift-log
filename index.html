@@ -293,8 +293,13 @@ function extractSenderFields(ocrLines,imageWidth,imageHeight){
   const vertical=ah>aw*1.35;
   let region;
   if(vertical){
-   // 縦書きの「ご依頼主」欄：ラベルの右側、同じ高さの帯だけを対象にする。
-   region={x0:ab.x1-imageWidth*.012,x1:Math.min(imageWidth,ab.x1+imageWidth*.62),y0:Math.max(0,ab.y0-imageHeight*.025),y1:Math.min(imageHeight,ab.y1+imageHeight*.035)};
+   // 縦書きラベルの左右にある差出人枠だけを対象にする。
+   // ヤマト・佐川は左端ラベルの右側。郵便局型は右端ラベルの左側。
+   if((ab.x0+ab.x1)/2>imageWidth*.68){
+    region={x0:Math.max(0,ab.x0-imageWidth*.62),x1:ab.x0+imageWidth*.01,y0:Math.max(0,ab.y0+imageHeight*.25),y1:Math.min(imageHeight,ab.y1+imageHeight*.20)};
+   }else{
+    region={x0:Math.max(0,ab.x1-imageWidth*.008),x1:Math.min(imageWidth,ab.x1+imageWidth*.34),y0:Math.max(0,ab.y0-imageHeight*.025),y1:Math.min(imageHeight,ab.y1+imageHeight*.035)};
+   }
   }else{
    // 横書きラベル：ラベル直下の枠内に限定。
    region={x0:Math.max(0,ab.x0-imageWidth*.04),x1:Math.min(imageWidth,ab.x1+imageWidth*.58),y0:Math.max(0,ab.y0-imageHeight*.025),y1:Math.min(imageHeight,ab.y1+imageHeight*.20)};
