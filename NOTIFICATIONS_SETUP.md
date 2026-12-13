@@ -1,0 +1,13 @@
+# Notification setup (one-time)
+1. Apply `supabase/migrations/202612130001_targeted_push_notifications.sql` in the Supabase SQL Editor.
+2. Deploy the Edge Function:
+   `supabase functions deploy send-gift-notification`
+3. Set Edge Function secrets:
+   - `VAPID_PUBLIC_KEY`: `BEBGyp71oiuOu6ik2sU4rXuJjqB9_OBz_YuSd0jUaTLh7QeEyuGecZ_E9ppl8H_VpRdYJNn5EI3539RZJgQV-jI`
+   - `VAPID_PRIVATE_KEY`: generate a private key and matching public key with a VAPID key generator, then update the public key constant in `index.html` to match. Keep the private key only in Supabase secrets; never commit it.
+   - `VAPID_SUBJECT`: `https://sura040800-arch.github.io/workshop-gift-log/`
+   The function also uses the standard Supabase `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY` environment variables.
+4. On each iPhone, add the app to the Home Screen, open it from the Home Screen, sign in, and enable notifications. iOS 16.4+ is required.
+5. In Staff Management, the administrator checks only the staff who should receive new-gift notifications.
+
+The push message intentionally contains only the gift item and received date, not customer name, address, or phone number, to reduce lock-screen exposure of personal information.
