@@ -85,7 +85,7 @@ function startAutoRefresh(){
 }
 function stopAutoRefresh(){if(autoRefreshTimer){clearInterval(autoRefreshTimer);autoRefreshTimer=null}}
 
-const PUSH_VAPID_PUBLIC_KEY="BEBGyp71oiuOu6ik2sU4rXuJjqB9_OBz_YuSd0jUaTLh7QeEyuGecZ_E9ppl8H_VpRdYJNn5EI3539RZJgQV-jI";
+const PUSH_VAPID_PUBLIC_KEY="BNOAv1_T6LoMG2LYEqf7hnTI-e2Z9nIaXtvPHfLRbLxAiiKMkP431e1CEz8oFY9yTssgNFicR0rHZuIsVznp78k";
 function base64UrlToBytes(value){const pad="=".repeat((4-value.length%4)%4),raw=atob((value+pad).replace(/-/g,"+").replace(/_/g,"/"));return Uint8Array.from(raw,c=>c.charCodeAt(0))}
 async function refreshPushStatus(){
  const box=$("pushStatus"),button=$("pushToggle");
