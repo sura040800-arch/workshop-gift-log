@@ -309,6 +309,9 @@ function extractSenderFields(ocrLines,imageWidth,imageHeight){
   }else if(/shipper/i.test(anchor.text)){
    // 「Shipper's address」は差出人欄の住所見出し。直上の郵便番号・電話欄も同じ枠として含める。
    region={x0:Math.max(0,ab.x0-imageWidth*.06),x1:Math.min(imageWidth,ab.x1+imageWidth*.48),y0:Math.max(0,ab.y0-imageHeight*.13),y1:Math.min(imageHeight,ab.y1+imageHeight*.22)};
+  }else if(/^from$/i.test(anchor.text.trim())){
+   // ヤマトのFROMは差出人枠の開始位置。下段の郵便番号・住所・氏名をまとめて対象にする。
+   region={x0:Math.max(0,ab.x0-imageWidth*.025),x1:Math.min(imageWidth,ab.x1+imageWidth*.58),y0:Math.max(0,ab.y0-imageHeight*.015),y1:Math.min(imageHeight,ab.y0+imageHeight*.40)};
   }else{
    // 横書きラベル：ラベル直下の枠内に限定。
    region={x0:Math.max(0,ab.x0-imageWidth*.04),x1:Math.min(imageWidth,ab.x1+imageWidth*.58),y0:Math.max(0,ab.y0-imageHeight*.025),y1:Math.min(imageHeight,ab.y1+imageHeight*.20)};
@@ -320,10 +323,10 @@ function extractSenderFields(ocrLines,imageWidth,imageHeight){
    return true;
   });
   // 手書き郵便番号は枠ごとに分離される場合があるため、同じ高さの数字を横順に連結する。
-  const zipLine=near.find(x=>!/(電話|TEL|☎|連絡先)/i.test(x.text)&&/(?:〒|郵便番号|\\b\\d{3}\\s*[-ー－]?\\s*\\d{4}\\b)/.test(x.text));
+  const zipLine=near.find(x=>!/(電話|TEL|☎|連絡先)/i.test(x.text)&&/(?:〒|郵便番号|\b\d{3}\s*[-ー－]?\s*\d{4}\b)/.test(x.text));
   let zipDigits=zipLine?.text.replace(/[^0-9０-９]/g,"").replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0))||"";
   if(zipDigits.length!==7){
-   const topDigits=near.filter(x=>{const cy=(x.bbox.y0+x.bbox.y1)/2;return cy<ab.y0+ah*.9&&/^[0-9０-９\\s・.]+$/.test(x.text)&&x.text.replace(/[^0-9０-９]/g,"").length>0;})
+   const topDigits=near.filter(x=>{const cy=(x.bbox.y0+x.bbox.y1)/2;return cy<ab.y0+ah*.9&&/^[0-9０-９\s・.]+$/.test(x.text)&&x.text.replace(/[^0-9０-９]/g,"").length>0;})
     .sort((a,b)=>((a.bbox.y0+a.bbox.y1)/2)-((b.bbox.y0+b.bbox.y1)/2)||a.bbox.x0-b.bbox.x0);
    const groups=[];
    for(const line of topDigits){const cy=(line.bbox.y0+line.bbox.y1)/2;let g=groups.find(v=>Math.abs(v.y-cy)<imageHeight*.025);if(!g){g={y:cy,items:[]};groups.push(g)}g.items.push(line)}
