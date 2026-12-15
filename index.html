@@ -272,7 +272,7 @@ function prepareOcrImages(file){
      [Math.round(w*.22),Math.round(h*.42),Math.round(w*.36),Math.round(h*.27)], // 日本郵便
      [Math.round(w*.08),Math.round(h*.50),Math.round(w*.40),Math.round(h*.27)],
      // ヤマトの「FROM / Shipper's address」欄。郵便番号から氏名までを一括で含める。
-     [Math.round(w*.15),Math.round(h*.60),Math.round(w*.60),Math.round(h*.29)]]; // 佐川
+     [Math.round(w*.14),Math.round(h*.55),Math.round(w*.62),Math.round(h*.37)]]; // ヤマト差出人欄全体
     const images=rects.map(([x,y,cw,ch],i)=>{
      if(i===0)return {canvas:enhanced,x:0,y:0,w,h,kind:"全体"};
      const c=document.createElement("canvas");c.width=cw;c.height=ch;const cc=c.getContext("2d",{willReadFrequently:true});cc.imageSmoothingEnabled=true;cc.imageSmoothingQuality="high";cc.drawImage(base,x,y,cw,ch,0,0,cw,ch);
@@ -319,8 +319,18 @@ function extractSenderFields(ocrLines,imageWidth,imageHeight){
    if(x.index===anchor.index)return false;
    return true;
   });
-  const zipLine=near.find(x=>!/(電話|TEL|☎|連絡先)/i.test(x.text)&&/(?:〒|郵便番号|\b\d{3}\s*[-ー－]?\s*\d{4}\b)/.test(x.text));
-  const zip=zipLine?.text.match(/(?:〒\s*)?(\d{3})\s*[-ー－]?\s*(\d{4})\b/);
+  // 手書き郵便番号は枠ごとに分離される場合があるため、同じ高さの数字を横順に連結する。
+  const zipLine=near.find(x=>!/(電話|TEL|☎|連絡先)/i.test(x.text)&&/(?:〒|郵便番号|\\b\\d{3}\\s*[-ー－]?\\s*\\d{4}\\b)/.test(x.text));
+  let zipDigits=zipLine?.text.replace(/[^0-9０-９]/g,"").replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0))||"";
+  if(zipDigits.length!==7){
+   const topDigits=near.filter(x=>{const cy=(x.bbox.y0+x.bbox.y1)/2;return cy<ab.y0+ah*.9&&/^[0-9０-９\\s・.]+$/.test(x.text)&&x.text.replace(/[^0-9０-９]/g,"").length>0;})
+    .sort((a,b)=>((a.bbox.y0+a.bbox.y1)/2)-((b.bbox.y0+b.bbox.y1)/2)||a.bbox.x0-b.bbox.x0);
+   const groups=[];
+   for(const line of topDigits){const cy=(line.bbox.y0+line.bbox.y1)/2;let g=groups.find(v=>Math.abs(v.y-cy)<imageHeight*.025);if(!g){g={y:cy,items:[]};groups.push(g)}g.items.push(line)}
+   const found=groups.map(g=>g.items.sort((a,b)=>a.bbox.x0-b.bbox.x0).map(x=>x.text.replace(/[^0-9０-９]/g,"").replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0))).join("")).find(v=>v.length===7);
+   if(found)zipDigits=found;
+  }
+  const zip=zipDigits.length===7?zipDigits:"";
   const phoneLine=near.find(x=>/(電話|TEL|☎|連絡先)/i.test(x.text)&&/^0\d{9,10}$/.test(x.text.replace(/\D/g,"")))||
    near.find(x=>/^0(?:[0-9０-９][ -ー－]?){9,11}$/.test(x.text.replace(/[()（）]/g,"").trim())&&/[-ー－]/.test(x.text));
   const phone=phoneLine?phoneLine.text.replace(/\D/g,""):"";
@@ -334,7 +344,7 @@ function extractSenderFields(ocrLines,imageWidth,imageHeight){
   // 郵便番号または電話番号と住所が同じ差出人枠から取れた候補だけを採用。
   if(!address||(!zip&&!phone&&!name))continue; // 電話欄が空欄の送り状でも、住所と氏名が読めていれば候補を表示する。
   const score=(zip?5:0)+(address?4:0)+(name?2:0)+(phone?2:0)+Math.round(Math.max(0,anchor.confidence)/25);
-  candidates.push({marker:true,zip:zip?zip[1]+zip[2]:"",fields:{name,address,phone},score});
+  candidates.push({marker:true,zip:zip||"",fields:{name,address,phone},score});
  }
  return candidates.sort((a,b)=>b.score-a.score)[0]||{marker:false,fields:{name:"",address:"",phone:""},score:0};
 }
@@ -364,7 +374,7 @@ $("addressScanFile").onchange=async e=>{
   const results=[];
   for(let n=0;n<ocrImages.length;n++){
    msg.textContent="伝票を欄ごとに読み取り中… "+(n+1)+"/"+ocrImages.length;
-   await worker.setParameters({preserve_interword_spaces:"1",user_defined_dpi:"300",tessedit_pageseg_mode:(n===0||n===6)?"11":"6"});
+   await worker.setParameters({preserve_interword_spaces:"1",user_defined_dpi:"300",tessedit_pageseg_mode:(n===0||n===6||n>=10)?"11":"6"});
    const rr=await worker.recognize(ocrImages[n].canvas);
    const lines=(rr.data.lines||[]).map(line=>{
     const b=line.bbox;return {text:line.text,bbox:b?{x0:b.x0+ocrImages[n].x,y0:b.y0+ocrImages[n].y,x1:b.x1+ocrImages[n].x,y1:b.y1+ocrImages[n].y}:null,confidence:line.confidence};
