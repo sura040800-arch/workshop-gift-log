@@ -48,7 +48,12 @@ let rec=fs.readFileSync('src/worker/text-recognizer.ts','utf8');
 rec=rec.replace("const CHARSET_URL = '/config/NDLmoji.yaml'","const CHARSET_URL = `${import.meta.env.BASE_URL}config/NDLmoji.yaml`");
 fs.writeFileSync('src/worker/text-recognizer.ts',rec);
 
-// Remove third-party analytics from the embedded app. OCR images remain on-device.
+// Remove upstream analytics; OCR images are never sent to analytics.
 let page=fs.readFileSync('index.html','utf8');
-page=page.replace(/<!-- Google Analytics \\(GA4\\) -->[\\s\\S]*?<\\/script>\\s*<script>[\\s\\S]*?<\\/script>/,'');
+const gaStart=page.indexOf('<!-- Google Analytics (GA4) -->');
+if(gaStart>=0){
+  const firstEnd=page.indexOf('</script>',gaStart);
+  const secondEnd=page.indexOf('</script>',firstEnd+9);
+  if(firstEnd>=0&&secondEnd>=0) page=page.slice(0,gaStart)+page.slice(secondEnd+9);
+}
 fs.writeFileSync('index.html',page);
