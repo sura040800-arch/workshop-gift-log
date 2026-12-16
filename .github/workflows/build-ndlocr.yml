@@ -1,0 +1,56 @@
+name: Build embedded NDLOCR
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - 'ndlocr/**'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: embedded-ndlocr-build
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout workshop app
+        uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Checkout NDLOCR-Lite Web source
+        uses: actions/checkout@v4
+        with:
+          repository: yuta1984/ndlocrlite-web
+          ref: b37713366fd66eae5d26af0ddb779748fa5fe5d7
+          path: ndlocrlite-web
+      - name: Patch local OCR bridge and GitHub Pages paths
+        run: |
+          cp scripts/patch-ndlocr.mjs ndlocrlite-web/patch-ndlocr.mjs
+          cd ndlocrlite-web
+          node patch-ndlocr.mjs
+      - name: Build standalone browser OCR
+        working-directory: ndlocrlite-web
+        run: |
+          npm ci
+          npm run build
+      - name: Publish OCR app into Pages folder
+        run: |
+          rm -rf ndlocr
+          mkdir -p ndlocr
+          cp -a ndlocrlite-web/dist/. ndlocr/
+      - name: Commit generated OCR app
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add ndlocr
+          if git diff --cached --quiet; then
+            echo "NDLOCR output unchanged"
+            exit 0
+          fi
+          git commit -m "Build embedded NDLOCR browser engine"
+          git push origin HEAD:main
