@@ -36,7 +36,12 @@ const bridge=`${marker}
       imageWidth: result.imageWidth,
       imageHeight: result.imageHeight,
     }, location.origin)
-  }, [currentDoc?.result?.id])`;
+  }, [currentDoc?.result?.id])
+
+  useEffect(() => {
+    if (window.parent === window || jobState.status !== 'error') return
+    window.parent.postMessage({ type: 'WORKSHOP_NDL_ERROR', error: jobState.errorMessage || 'OCR engine error' }, location.origin)
+  }, [jobState.status, jobState.errorMessage])`;
 app=app.replace(marker,bridge);
 fs.writeFileSync(appPath,app);
 
