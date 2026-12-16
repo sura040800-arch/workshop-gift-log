@@ -41,7 +41,16 @@ const bridge=`${marker}
   useEffect(() => {
     if (window.parent === window || jobState.status !== 'error') return
     window.parent.postMessage({ type: 'WORKSHOP_NDL_ERROR', error: jobState.errorMessage || 'OCR engine error' }, location.origin)
-  }, [jobState.status, jobState.errorMessage])`;
+  }, [jobState.status, jobState.errorMessage])
+
+  useEffect(() => {
+    if (window.parent === window || jobState.status !== 'loading_model') return
+    window.parent.postMessage({
+      type: 'WORKSHOP_NDL_PROGRESS',
+      message: jobState.message || '日本語OCRモデルを準備しています…',
+      progress: jobState.stageProgress,
+    }, location.origin)
+  }, [jobState.status, jobState.message, jobState.stageProgress])`;
 app=app.replace(marker,bridge);
 fs.writeFileSync(appPath,app);
 
