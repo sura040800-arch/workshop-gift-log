@@ -326,7 +326,8 @@ function extractSenderFields(ocrLines,imageWidth,imageHeight){
   const zipLine=near.find(x=>!/(電話|TEL|☎|連絡先)/i.test(x.text)&&/(?:〒|郵便番号|\b\d{3}\s*[-ー－]?\s*\d{4}\b)/.test(x.text));
   let zipDigits=zipLine?.text.replace(/[^0-9０-９]/g,"").replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0))||"";
   if(zipDigits.length!==7){
-   const topDigits=near.filter(x=>{const cy=(x.bbox.y0+x.bbox.y1)/2;return cy<ab.y0+ah*.9&&/^[0-9０-９\s・.]+$/.test(x.text)&&x.text.replace(/[^0-9０-９]/g,"").length>0;})
+   const zipRowLimit=/^from$/i.test(anchor.text.trim())?ab.y0+imageHeight*.13:ab.y0+ah*.9;
+   const topDigits=near.filter(x=>{const cy=(x.bbox.y0+x.bbox.y1)/2;return cy>=ab.y0-imageHeight*.015&&cy<zipRowLimit&&/^[0-9０-９\s・.]+$/.test(x.text)&&x.text.replace(/[^0-9０-９]/g,"").length>0;})
     .sort((a,b)=>((a.bbox.y0+a.bbox.y1)/2)-((b.bbox.y0+b.bbox.y1)/2)||a.bbox.x0-b.bbox.x0);
    const groups=[];
    for(const line of topDigits){const cy=(line.bbox.y0+line.bbox.y1)/2;let g=groups.find(v=>Math.abs(v.y-cy)<imageHeight*.025);if(!g){g={y:cy,items:[]};groups.push(g)}g.items.push(line)}
@@ -341,7 +342,7 @@ function extractSenderFields(ocrLines,imageWidth,imageHeight){
   let address=addressLines.sort((a,b)=>a.bbox.y0-b.bbox.y0||a.bbox.x0-b.bbox.x0).map(x=>x.text.replace(/^(住所|ご住所|所在地)\s*[:：]?\s*/,"")).join("");
   address=address.replace(/[A-Za-z\[\]{}|_]+/g,"").replace(/[^一-龯ぁ-んァ-ヶー0-9０-９丁目番地号-]/g,"");
   const nameCandidates=near.map(x=>({...x,clean:x.text.replace(/^(ご?依頼主様?|ご?依頼人様?|差出人|送り主|発送元|荷送人|sender|shipper|from)\s*[:：]?\s*/i,"").replace(/[　 ]*(様|殿)$/,"").trim()}))
-   .filter(x=>x.clean&&x.clean.length<=30&&!/[0-9０-９]{2,}/.test(x.clean)&&!/(お問合せ|お問い合わせ|問合せ|伝票番号|送り状番号|受付番号|お問い合わせ番号|お客様番号|お客様コード|発行日|取扱店|営業所|電話|TEL|〒|郵便番号|住所|ご住所|連絡先|運送料|一万円|未満|品名|商品名|個口|発店|コード|お届け|時間帯|午前|午後|指定|宅急便|発払|シングル)/i.test(x.clean)&&!/(北海道|東京都|京都府|大阪府|.{2,3}県|市|区|郡|町|村|丁目|番地)/.test(x.clean))
+   .filter(x=>x.clean&&x.clean.length<=30&&!/[0-9０-９]{2,}/.test(x.clean)&&!/(氏名|名前|Shipper.?s?name|Shipper.?s?address|お問合せ|お問い合わせ|問合せ|伝票番号|送り状番号|受付番号|お問い合わせ番号|お客様番号|お客様コード|発行日|取扱店|営業所|電話|TEL|〒|郵便番号|住所|ご住所|連絡先|運送料|一万円|未満|品名|商品名|個口|発店|コード|お届け|時間帯|午前|午後|指定|宅急便|発払|シングル)/i.test(x.clean)&&!/(北海道|東京都|京都府|大阪府|.{2,3}県|市|区|郡|町|村|丁目|番地)/.test(x.clean))
    .sort((a,b)=>b.confidence-a.confidence);
   const name=nameCandidates[0]?.clean||"";
   // 手書き住所はOCRで欠落しやすい。差出人アンカー内で2項目以上取れたら候補化し、欠落欄は空欄のまま確認に回す。
