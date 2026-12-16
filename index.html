@@ -242,46 +242,48 @@ client.auth.getSession().then(({data:{session}})=>applyAuthState(session,"INITIA
 $("date").value=today();
 $("lookup").onclick=async()=>{let z=$("postal").value.replace(/\D/g,"");$("zipmsg").textContent="検索中…";if(!/^\d{7}$/.test(z)){$("zipmsg").textContent="郵便番号は7桁で入力してください。";return}try{let j=await(await fetch("https://zipcloud.ibsnet.co.jp/api/search?zipcode="+z)).json();if(!j.results)throw 0;let a=j.results[0];$("address").value=a.address1+a.address2+a.address3;$("zipmsg").textContent="住所を入力しました。番地などを追記してください。"}catch{$("zipmsg").textContent="住所が見つからないか、通信に失敗しました。"}};
 let addressOcrBusy=false;
-async function loadOcrLibrary(){
- if(window.Tesseract)return window.Tesseract;
- const urls=["https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js","https://unpkg.com/tesseract.js@5.1.1/dist/tesseract.min.js"];
- let lastError;
- for(const src of urls){
-  try{await new Promise((resolve,reject)=>{const script=document.createElement("script");script.src=src;script.async=true;script.onload=resolve;script.onerror=()=>{script.remove();reject(new Error("OCRライブラリを読み込めませんでした。"))};document.head.appendChild(script)});if(window.Tesseract)return window.Tesseract}catch(err){lastError=err}
- }
- throw lastError||new Error("文字読み取り機能を利用できません。");
+let ndlFrame=null,ndlReady=false,ndlPendingFile=null,ndlResolve=null,ndlReject=null,ndlTimer=null;
+function ensureNdlFrame(){
+ if(ndlFrame)return;
+ ndlFrame=document.createElement("iframe");
+ ndlFrame.title="端末内日本語OCR";
+ ndlFrame.src="./ndlocr/?workers=0";
+ ndlFrame.setAttribute("aria-hidden","true");
+ ndlFrame.style.cssText="position:fixed;width:2px;height:2px;left:-20px;top:-20px;border:0;opacity:0;pointer-events:none";
+ document.body.appendChild(ndlFrame);
 }
-function prepareOcrImages(file){
+function sendNdlPending(){
+ if(!ndlReady||!ndlPendingFile||!ndlFrame?.contentWindow)return;
+ ndlFrame.contentWindow.postMessage({type:"WORKSHOP_NDL_FILE",file:ndlPendingFile,name:ndlPendingFile.name},location.origin);
+ ndlPendingFile=null;
+}
+window.addEventListener("message",event=>{
+ if(event.origin!==location.origin)return;
+ const data=event.data||{};
+ if(data.type==="WORKSHOP_NDL_READY"){ndlReady=true;sendNdlPending();return}
+ if(data.type==="WORKSHOP_NDL_ERROR"){
+  clearTimeout(ndlTimer);ndlTimer=null;
+  if(ndlReject)ndlReject(new Error(data.error||"日本語OCRでエラーが発生しました。"));
+  ndlResolve=ndlReject=null;return;
+ }
+ if(data.type==="WORKSHOP_NDL_RESULT"){
+  clearTimeout(ndlTimer);ndlTimer=null;
+  if(ndlResolve)ndlResolve(data);
+  ndlResolve=ndlReject=null;
+ }
+});
+function runNdlOcr(file,onStatus){
+ ensureNdlFrame();
  return new Promise((resolve,reject)=>{
-  const image=new Image(),url=URL.createObjectURL(file);
-  image.onload=()=>{
-   try{
-    const scale=Math.min(2.2,2600/Math.max(image.naturalWidth,image.naturalHeight));
-    const w=Math.max(1,Math.round(image.naturalWidth*scale)),h=Math.max(1,Math.round(image.naturalHeight*scale));
-    const base=document.createElement("canvas");base.width=w;base.height=h;
-    const ctx=base.getContext("2d",{willReadFrequently:true});ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";ctx.drawImage(image,0,0,w,h);
-    const enhanced=document.createElement("canvas");enhanced.width=w;enhanced.height=h;
-    const ec=enhanced.getContext("2d",{willReadFrequently:true});ec.drawImage(base,0,0);
-    const px=ec.getImageData(0,0,w,h),d=px.data;
-    for(let i=0;i<d.length;i+=4){const g=.299*d[i]+.587*d[i+1]+.114*d[i+2],v=Math.max(0,Math.min(255,(g-128)*1.32+128));d[i]=d[i+1]=d[i+2]=v}
-    ec.putImageData(px,0,0);
-    const marginX=Math.round(w*.06),marginY=Math.round(h*.06);
-    const rects=[[0,0,w,h],[0,0,Math.ceil(w/2)+marginX,Math.ceil(h/2)+marginY],[Math.floor(w/2)-marginX,0,Math.ceil(w/2)+marginX,Math.ceil(h/2)+marginY],[0,Math.floor(h/2)-marginY,Math.ceil(w/2)+marginX,Math.ceil(h/2)+marginY],[Math.floor(w/2)-marginX,Math.floor(h/2)-marginY,Math.ceil(w/2)+marginX,Math.ceil(h/2)+marginY],[Math.round(w*.04),Math.round(h*.48),Math.round(w*.66),Math.round(h*.48)],[Math.round(w*.025),Math.round(h*.12),Math.round(w*.38),Math.round(h*.82)],[Math.round(w*.10),Math.round(h*.48),Math.round(w*.40),Math.round(h*.38)],[Math.round(w*.18),Math.round(h*.46),Math.round(w*.42),Math.round(h*.40)],[Math.round(w*.08),Math.round(h*.42),Math.round(w*.52),Math.round(h*.46)],
-     // 送り状3社の差出人欄を個別に切り出す（左側ラベルを含める）。
-     [Math.round(w*.095),Math.round(h*.49),Math.round(w*.36),Math.round(h*.23)], // ヤマト
-     [Math.round(w*.22),Math.round(h*.42),Math.round(w*.36),Math.round(h*.27)], // 日本郵便
-     [Math.round(w*.08),Math.round(h*.50),Math.round(w*.40),Math.round(h*.27)],
-     // ヤマトの「FROM / Shipper's address」欄。郵便番号から氏名までを一括で含める。
-     [Math.round(w*.14),Math.round(h*.55),Math.round(w*.62),Math.round(h*.37)]]; // ヤマト差出人欄全体
-    const images=rects.map(([x,y,cw,ch],i)=>{
-     if(i===0)return {canvas:enhanced,x:0,y:0,w,h,kind:"全体"};
-     const c=document.createElement("canvas");c.width=cw;c.height=ch;const cc=c.getContext("2d",{willReadFrequently:true});cc.imageSmoothingEnabled=true;cc.imageSmoothingQuality="high";cc.drawImage(base,x,y,cw,ch,0,0,cw,ch);
-     return {canvas:c,x,y,w:cw,h:ch,kind:"部分"};
-    });
-    URL.revokeObjectURL(url);resolve(images);
-   }catch(err){URL.revokeObjectURL(url);reject(err)}
-  };
-  image.onerror=()=>{URL.revokeObjectURL(url);reject(new Error("写真を読み込めませんでした。"))};image.src=url;
+  if(ndlResolve){reject(new Error("前の読み取りがまだ終わっていません。"));return}
+  ndlResolve=resolve;ndlReject=reject;ndlPendingFile=file;
+  onStatus("端末内の日本語OCRを起動しています。初回は読み取りモデルを準備します…");
+  ndlTimer=setTimeout(()=>{
+   ndlPendingFile=null;
+   if(ndlReject)ndlReject(new Error("読み取りに時間がかかっています。通信状態を確認して、もう一度お試しください。"));
+   ndlResolve=ndlReject=null;ndlTimer=null;
+  },360000);
+  sendNdlPending();
  });
 }
 function extractSenderFields(ocrLines,imageWidth,imageHeight){
@@ -361,47 +363,23 @@ $("addressScanBtn").onclick=()=>{if(!addressOcrBusy)$("addressScanFile").click()
 $("addressScanFile").onchange=async e=>{
  const file=e.target.files?.[0];if(!file)return;
  const btn=$("addressScanBtn"),msg=$("addressScanMsg");
- if(!file.type.startsWith("image/")){msg.textContent="画像を選択してください。";e.target.value="";return}
- if(file.size>15*1024*1024){msg.textContent="写真は15MB以下にしてください。";e.target.value="";return}
- addressOcrBusy=true;btn.disabled=true;btn.textContent="読み取り準備中…";
- msg.textContent="写真を端末内で処理しています。外部サービスへの画像送信は行いません。";
- let worker=null,ocrImages=[];
+ addressOcrBusy=true;btn.disabled=true;btn.textContent="日本語OCRを準備中…";
+ $("ocrReview").hidden=true;
  try{
-  const Tesseract=await loadOcrLibrary();
-  ocrImages=await prepareOcrImages(file);
-  btn.textContent="日本語の文字データを準備中…";
-  worker=await Tesseract.createWorker("jpn+eng",1,{workerPath:"https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/worker.min.js",corePath:"https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.1",langPath:"https://tessdata.projectnaptha.com/4.0.0",logger:m=>{
-   if(m.status==="loading language traineddata")msg.textContent="日本語の読み取りデータを準備中…";
-   else if(m.status==="recognizing text")msg.textContent="伝票を読み取り中… "+Math.round((m.progress||0)*100)+"%";
-  }});
-  await worker.setParameters({preserve_interword_spaces:"1",user_defined_dpi:"300",tessedit_pageseg_mode:"11"});
-  btn.textContent="伝票を読み取り中…";
-  const results=[];
-  for(let n=0;n<ocrImages.length;n++){
-   msg.textContent="伝票を欄ごとに読み取り中… "+(n+1)+"/"+ocrImages.length;
-   await worker.setParameters({preserve_interword_spaces:"1",user_defined_dpi:"300",tessedit_pageseg_mode:(n===0||n===6||n>=10)?"11":"6"});
-   const rr=await worker.recognize(ocrImages[n].canvas);
-   const lines=(rr.data.lines||[]).map(line=>{
-    const b=line.bbox;return {text:line.text,bbox:b?{x0:b.x0+ocrImages[n].x,y0:b.y0+ocrImages[n].y,x1:b.x1+ocrImages[n].x,y1:b.y1+ocrImages[n].y}:null,confidence:line.confidence};
-   });
-   results.push(extractSenderFields(lines,ocrImages[0].w,ocrImages[0].h));
-  }
-  const best=results.sort((a,b)=>b.score-a.score)[0]||{marker:false,fields:{}};
+  const result=await runNdlOcr(file,status=>{msg.textContent=status});
+  const blocks=(result.textBlocks||[]).map(x=>({text:x.text,bbox:{x0:x.x,y0:x.y,x1:x.x+x.width,y1:x.y+x.height},confidence:Number(x.confidence)||0}));
+  const best=extractSenderFields(blocks,Number(result.imageWidth)||file.width||2000,Number(result.imageHeight)||file.height||3000);
   if(!best.marker){
-   $("zipmsg").textContent="差出人欄の郵便番号は読み取れませんでした。住所・氏名など、読み取れた項目だけ確認してください。";
-   msg.textContent="伝票の文字は読み取りましたが、ご依頼主欄を確実に特定できませんでした。誤入力防止のため、郵便番号を含め入力欄は変更していません。";
+   msg.textContent="日本語OCRは完了しましたが、差出人欄を確実に特定できませんでした。誤入力防止のためフォームは変更していません。";
+   $("zipmsg").textContent="差出人欄を特定できませんでした。";
    return;
   }
-  const f=best.fields;
-  showOcrReview(f,best.zip,best.score);
-  const detected=[best.zip?"郵便番号":"",f.address?"住所":"",f.name?"氏名":"",f.phone?"電話番号":""].filter(Boolean);
-  msg.textContent=detected.length?"差出人欄の候補を検出しました（"+detected.join("・")+"）。下の確認欄で修正してから「フォームに反映」を押してください。画像は端末内だけで処理し、保存・送信していません。":"差出人欄は見つかりましたが、項目を十分に読み取れませんでした。手入力してください。";
+  showOcrReview(best.fields,best.zip,best.score);
+  const found=[best.zip?"郵便番号":"",best.fields.address?"住所":"",best.fields.name?"氏名":"",best.fields.phone?"電話番号":""].filter(Boolean);
+  msg.textContent=found.length?"端末内OCRで差出人欄の候補を検出しました（"+found.join("・")+"）。内容を確認・修正してから反映してください。画像は外部送信していません。":"差出人欄は見つかりましたが文字を十分に読めませんでした。手入力してください。";
  }catch(err){
-  msg.textContent=err.message||"読み取りに失敗しました。手入力してください。";
+  msg.textContent=err.message||"読み取りに失敗しました。";
  }finally{
-  if(worker){try{await worker.terminate()}catch(_){}}
-  for(const img of ocrImages){try{img.canvas.width=0;img.canvas.height=0}catch(_){}}
-  ocrImages=[];
   btn.disabled=false;btn.textContent="📷 住所を撮影して読み取る";addressOcrBusy=false;e.target.value="";
  }
 };
