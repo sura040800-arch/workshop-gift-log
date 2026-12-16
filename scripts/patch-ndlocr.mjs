@@ -1,0 +1,49 @@
+import fs from 'node:fs';
+
+const appPath='src/App.tsx';
+let app=fs.readFileSync(appPath,'utf8');
+const marker='  }, [processFiles, addImages])';
+if(!app.includes(marker)) throw new Error('handleAddFiles insertion point not found');
+const bridge=`${marker}
+
+  // Workshop parent-page bridge: receive one local image and return OCR blocks.
+  useEffect(() => {
+    if (window.parent === window) return
+    const onMessage = (event: MessageEvent) => {
+      if (event.origin !== location.origin || event.data?.type !== 'WORKSHOP_NDL_FILE') return
+      const blob = event.data.file
+      if (!(blob instanceof Blob)) return
+      const file = new File([blob], event.data.name || 'shipping-label.jpg', { type: blob.type || 'image/jpeg' })
+      void handleAddFiles([file])
+    }
+    window.addEventListener('message', onMessage)
+    return () => window.removeEventListener('message', onMessage)
+  }, [handleAddFiles])
+
+  useEffect(() => {
+    if (window.parent === window || !isReady) return
+    window.parent.postMessage({ type: 'WORKSHOP_NDL_READY' }, location.origin)
+  }, [isReady])
+
+  useEffect(() => {
+    if (window.parent === window) return
+    const result = currentDoc?.result
+    if (!result) return
+    window.parent.postMessage({
+      type: 'WORKSHOP_NDL_RESULT',
+      textBlocks: result.textBlocks,
+      fullText: result.fullText,
+      imageWidth: result.imageWidth,
+      imageHeight: result.imageHeight,
+    }, location.origin)
+  }, [currentDoc?.result?.id])`;
+app=app.replace(marker,bridge);
+fs.writeFileSync(appPath,app);
+
+let vite=fs.readFileSync('vite.config.ts','utf8');
+if(!vite.includes("base: './'")) vite=vite.replace('export default defineConfig({','export default defineConfig({\n  base: \'./\',');
+fs.writeFileSync('vite.config.ts',vite);
+
+let rec=fs.readFileSync('src/worker/text-recognizer.ts','utf8');
+rec=rec.replace("const CHARSET_URL = '/config/NDLmoji.yaml'","const CHARSET_URL = `${import.meta.env.BASE_URL}config/NDLmoji.yaml`");
+fs.writeFileSync('src/worker/text-recognizer.ts',rec);
