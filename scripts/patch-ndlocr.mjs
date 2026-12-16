@@ -47,3 +47,8 @@ fs.writeFileSync('vite.config.ts',vite);
 let rec=fs.readFileSync('src/worker/text-recognizer.ts','utf8');
 rec=rec.replace("const CHARSET_URL = '/config/NDLmoji.yaml'","const CHARSET_URL = `${import.meta.env.BASE_URL}config/NDLmoji.yaml`");
 fs.writeFileSync('src/worker/text-recognizer.ts',rec);
+
+// Remove third-party analytics from the embedded app. OCR images remain on-device.
+let page=fs.readFileSync('index.html','utf8');
+page=page.replace(/<!-- Google Analytics \\(GA4\\) -->[\\s\\S]*?<\\/script>\\s*<script>[\\s\\S]*?<\\/script>/,'');
+fs.writeFileSync('index.html',page);
