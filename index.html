@@ -261,6 +261,11 @@ window.addEventListener("message",event=>{
  if(event.origin!==location.origin)return;
  const data=event.data||{};
  if(data.type==="WORKSHOP_NDL_READY"){ndlReady=true;sendNdlPending();return}
+ if(data.type==="WORKSHOP_NDL_PROGRESS"){
+  const msg=$("addressScanMsg");
+  if(msg&&data.message)msg.textContent=data.message+(Number.isFinite(data.progress)?" ("+Math.round(data.progress*100)+"%)":"");
+  return;
+ }
  if(data.type==="WORKSHOP_NDL_ERROR"){
   clearTimeout(ndlTimer);ndlTimer=null;
   if(ndlReject)ndlReject(new Error(data.error||"日本語OCRでエラーが発生しました。"));
