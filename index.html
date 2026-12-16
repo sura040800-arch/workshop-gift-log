@@ -311,7 +311,7 @@ function extractSenderFields(ocrLines,imageWidth,imageHeight){
    region={x0:Math.max(0,ab.x0-imageWidth*.06),x1:Math.min(imageWidth,ab.x1+imageWidth*.48),y0:Math.max(0,ab.y0-imageHeight*.13),y1:Math.min(imageHeight,ab.y1+imageHeight*.22)};
   }else if(/^from$/i.test(anchor.text.trim())){
    // ヤマトのFROMラベル直下にある差出人枠だけに限定。右側のお届け先・品名欄を含めない。
-   region={x0:Math.max(0,ab.x0-imageWidth*.015),x1:Math.min(imageWidth,ab.x0+imageWidth*.43),y0:Math.max(0,ab.y0-imageHeight*.008),y1:Math.min(imageHeight,ab.y0+imageHeight*.215)};
+   region={x0:Math.max(0,ab.x0-imageWidth*.015),x1:Math.min(imageWidth,ab.x0+imageWidth*.55),y0:Math.max(0,ab.y0-imageHeight*.008),y1:Math.min(imageHeight,ab.y0+imageHeight*.215)};
   }else{
    // 横書きラベル：ラベル直下の枠内に限定。
    region={x0:Math.max(0,ab.x0-imageWidth*.04),x1:Math.min(imageWidth,ab.x1+imageWidth*.58),y0:Math.max(0,ab.y0-imageHeight*.025),y1:Math.min(imageHeight,ab.y1+imageHeight*.20)};
