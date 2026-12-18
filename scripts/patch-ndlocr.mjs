@@ -61,6 +61,10 @@ fs.writeFileSync('vite.config.ts',vite);
 let rec=fs.readFileSync('src/worker/text-recognizer.ts','utf8');
 rec=rec.replace("const CHARSET_URL = '/config/NDLmoji.yaml'","const CHARSET_URL = '../config/NDLmoji.yaml'");
 fs.writeFileSync('src/worker/text-recognizer.ts',rec);
+let inclusion=fs.readFileSync('src/utils/character-inclusion.ts','utf8');
+inclusion=inclusion.replace("const MAPPING_URL = '/config/character_inclusion_mapping.csv'","const MAPPING_URL = './config/character_inclusion_mapping.csv'");
+fs.writeFileSync('src/utils/character-inclusion.ts',inclusion);
+
 let hook=fs.readFileSync('src/hooks/useOCRWorker.ts','utf8');
 hook=hook.replace('backend: settings.backend,','backend: isMobileUA ? \'wasm\' : settings.backend,');
 hook=hook.replace('wasmThreads: Math.min(4, Math.max(1, Math.floor(cores / 2))),','wasmThreads: isMobileUA ? 1 : Math.min(4, Math.max(1, Math.floor(cores / 2))),');
