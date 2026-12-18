@@ -65,6 +65,26 @@ let inclusion=fs.readFileSync('src/utils/character-inclusion.ts','utf8');
 inclusion=inclusion.replace("const MAPPING_URL = '/config/character_inclusion_mapping.csv'","const MAPPING_URL = '../config/character_inclusion_mapping.csv'");
 fs.writeFileSync('src/utils/character-inclusion.ts',inclusion);
 
+// iPhone Safari memory-safe profile: use the smallest recognition model and CPU WASM.
+let worker=fs.readFileSync('src/worker/ocr.worker.ts','utf8');
+worker=worker.replace("loadModel('recognition100', (p) => { progresses.rec100 = p; report() })","loadModel('recognition30', (p) => { progresses.rec30 = p; report() })");
+worker=worker.replace("this.recognizers = new RecognizerSet(true)","this.recognizers = new RecognizerSet(true, 'recognition30')");
+fs.writeFileSync('src/worker/ocr.worker.ts',worker);
+
+let recognizerSet=fs.readFileSync('src/worker/recognizer-set.ts','utf8');
+recognizerSet=recognizerSet.replace("constructor(singleModel = false) {\n    this.singleModel = singleModel\n  }","constructor(singleModel = false, mobileModel: RecModelKey = 'recognition100') {\n    this.singleModel = singleModel\n    this.mobileModel = mobileModel\n  }");
+recognizerSet=recognizerSet.replace("readonly singleModel: boolean","readonly singleModel: boolean\n  private readonly mobileModel: RecModelKey");
+recognizerSet=recognizerSet.replace("return this.singleModel ? ['recognition100'] : REC_MODEL_KEYS","return this.singleModel ? [this.mobileModel] : REC_MODEL_KEYS");
+recognizerSet=recognizerizerSet;
+recognizerSet=recognizerSet.replace("this.singleModel ? 'recognition100' : key","this.singleModel ? this.mobileModel : key");
+fs.writeFileSync('src/worker/recognizer-set.ts',recognizerSet);
+
+let hook=fs.readFileSync('src/hooks/useOCRWorker.ts','utf8');
+hook=hook.replace("backend: settings.backend,","backend: 'wasm',");
+hook=hook.replace("wasmThreads: Math.min(4, Math.max(1, Math.floor(cores / 2))),","wasmThreads: 1,");
+fs.writeFileSync('src/hooks/useOCRWorker.ts',hook);
+
+
 let hook=fs.readFileSync('src/hooks/useOCRWorker.ts','utf8');
 hook=hook.replace('backend: settings.backend,','backend: isMobileUA ? \'wasm\' : settings.backend,');
 hook=hook.replace('wasmThreads: Math.min(4, Math.max(1, Math.floor(cores / 2))),','wasmThreads: isMobileUA ? 1 : Math.min(4, Math.max(1, Math.floor(cores / 2))),');
