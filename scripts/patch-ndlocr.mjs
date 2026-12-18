@@ -59,7 +59,7 @@ if(!vite.includes("base: './'")) vite=vite.replace('export default defineConfig(
 fs.writeFileSync('vite.config.ts',vite);
 
 let rec=fs.readFileSync('src/worker/text-recognizer.ts','utf8');
-rec=rec.replace("const CHARSET_URL = '/config/NDLmoji.yaml'","const CHARSET_URL = `${import.meta.env.BASE_URL}config/NDLmoji.yaml`");
+rec=rec.replace("const CHARSET_URL = '/config/NDLmoji.yaml'","const CHARSET_URL = '../config/NDLmoji.yaml'");
 fs.writeFileSync('src/worker/text-recognizer.ts',rec);
 let hook=fs.readFileSync('src/hooks/useOCRWorker.ts','utf8');
 hook=hook.replace('backend: settings.backend,','backend: isMobileUA ? \'wasm\' : settings.backend,');
