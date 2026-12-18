@@ -63,9 +63,9 @@ fs.mkdirSync('src/data', { recursive: true });
 fs.copyFileSync('public/config/NDLmoji.yaml', 'src/data/NDLmoji.yaml');
 fs.copyFileSync('public/config/character_inclusion_mapping.csv', 'src/data/character_inclusion_mapping.csv');
 let rec=fs.readFileSync('src/worker/text-recognizer.ts','utf8');
-rec=rec.replace("import * as yaml from 'js-yaml'","import * as yaml from 'js-yaml'\\nimport charsetYaml from '../data/NDLmoji.yaml?raw'");
+rec=rec.replace("import * as yaml from 'js-yaml'","import * as yaml from 'js-yaml'\nimport charsetYaml from '../data/NDLmoji.yaml?raw'");
 rec=rec.replace("const CHARSET_URL = '/config/NDLmoji.yaml'","const CHARSET_URL = ''");
-rec=rec.replace("const response = await fetch(url)\\n      if (!response.ok) throw new Error(\x60Failed to load charset: \x24{response.statusText}\x60)\\n      return charListFromYaml(await response.text())","return charListFromYaml(charsetYaml)");
+rec=rec.replace("const response = await fetch(url)\n      if (!response.ok) throw new Error(\x60Failed to load charset: \x24{response.statusText}\x60)\n      return charListFromYaml(await response.text())","return charListFromYaml(charsetYaml)");
 fs.writeFileSync('src/worker/text-recognizer.ts',rec);
 
 // GitHub Pages serves the OCR app under /ndlocr/, so model files must resolve from that subdirectory.
@@ -74,9 +74,9 @@ loader=loader.replace("?? '').replace(/\\/$/, '')","?? './').replace(/\\/$/, '')
 fs.writeFileSync('src/worker/model-loader.ts',loader);
 let inclusion=fs.readFileSync('src/utils/character-inclusion.ts','utf8');
 inclusion=inclusion.replace("import type { InclusionMapping } from './types'","import type { InclusionMapping } from './types'");
-inclusion=inclusion.replace("export interface InclusionMapping {","import inclusionCsv from '../data/character_inclusion_mapping.csv?raw'\\n\\nexport interface InclusionMapping {");
+inclusion=inclusion.replace("export interface InclusionMapping {","import inclusionCsv from '../data/character_inclusion_mapping.csv?raw'\n\nexport interface InclusionMapping {");
 inclusion=inclusion.replace("const MAPPING_URL = '/config/character_inclusion_mapping.csv'","const MAPPING_URL = ''");
-inclusion=inclusion.replace("mappingPromise = fetch(url)\\n      .then((r) => {\\n        if (!r.ok) throw new Error(\x60Failed to load inclusion mapping: \x24{r.status}\x60)\\n        return r.text()\\n      })\\n      .then(parseInclusionCsv)","mappingPromise = Promise.resolve(parseInclusionCsv(inclusionCsv))");
+inclusion=inclusion.replace("mappingPromise = fetch(url)\n      .then((r) => {\n        if (!r.ok) throw new Error(\x60Failed to load inclusion mapping: \x24{r.status}\x60)\n        return r.text()\n      })\n      .then(parseInclusionCsv)","mappingPromise = Promise.resolve(parseInclusionCsv(inclusionCsv))");
 fs.writeFileSync('src/utils/character-inclusion.ts',inclusion);
 
 // iPhone Safari memory-safe profile: use the smallest recognition model and CPU WASM.
