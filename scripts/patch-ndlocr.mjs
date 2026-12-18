@@ -59,7 +59,7 @@ if(!vite.includes("base: './'")) vite=vite.replace('export default defineConfig(
 fs.writeFileSync('vite.config.ts',vite);
 
 let rec=fs.readFileSync('src/worker/text-recognizer.ts','utf8');
-rec=rec.replace("const CHARSET_URL = '/config/NDLmoji.yaml'","const CHARSET_URL = './config/NDLmoji.yaml'");
+rec=rec.replace("const CHARSET_URL = '/config/NDLmoji.yaml'","const CHARSET_URL = '../config/NDLmoji.yaml'");
 fs.writeFileSync('src/worker/text-recognizer.ts',rec);
 
 // GitHub Pages serves the OCR app under /ndlocr/, so model files must resolve from that subdirectory.
@@ -67,7 +67,7 @@ let loader=fs.readFileSync('src/worker/model-loader.ts','utf8');
 loader=loader.replace("?? '').replace(/\\/$/, '')","?? './').replace(/\\/$/, '')");
 fs.writeFileSync('src/worker/model-loader.ts',loader);
 let inclusion=fs.readFileSync('src/utils/character-inclusion.ts','utf8');
-inclusion=inclusion.replace("const MAPPING_URL = '/config/character_inclusion_mapping.csv'","const MAPPING_URL = './config/character_inclusion_mapping.csv'");
+inclusion=inclusion.replace("const MAPPING_URL = '/config/character_inclusion_mapping.csv'","const MAPPING_URL = '../config/character_inclusion_mapping.csv'");
 fs.writeFileSync('src/utils/character-inclusion.ts',inclusion);
 
 // iPhone Safari memory-safe profile: use the smallest recognition model and CPU WASM.
