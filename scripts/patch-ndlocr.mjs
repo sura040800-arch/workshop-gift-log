@@ -80,7 +80,7 @@ recognizerSet=recognizerSet.replace("this.singleModel ? 'recognition100' : key",
 fs.writeFileSync('src/worker/recognizer-set.ts',recognizerSet);
 
 let hook=fs.readFileSync('src/hooks/useOCRWorker.ts','utf8');
-hook=hook.replace("backend: settings.backend,","backend: 'wasm',");
+hook=hook.replace("backend: settings.backend,","backend: 'wasm' as const,");
 hook=hook.replace("wasmThreads: Math.min(4, Math.max(1, Math.floor(cores / 2))),","wasmThreads: 1,");
 fs.writeFileSync('src/hooks/useOCRWorker.ts',hook);
 
