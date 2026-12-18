@@ -85,10 +85,6 @@ hook=hook.replace("wasmThreads: Math.min(4, Math.max(1, Math.floor(cores / 2))),
 fs.writeFileSync('src/hooks/useOCRWorker.ts',hook);
 
 
-let hook=fs.readFileSync('src/hooks/useOCRWorker.ts','utf8');
-hook=hook.replace('backend: settings.backend,','backend: isMobileUA ? \'wasm\' : settings.backend,');
-hook=hook.replace('wasmThreads: Math.min(4, Math.max(1, Math.floor(cores / 2))),','wasmThreads: isMobileUA ? 1 : Math.min(4, Math.max(1, Math.floor(cores / 2))),');
-fs.writeFileSync('src/hooks/useOCRWorker.ts',hook);
 
 
 // Remove upstream analytics; OCR images are never sent to analytics.
