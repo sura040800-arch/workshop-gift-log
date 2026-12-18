@@ -75,7 +75,7 @@ let recognizerSet=fs.readFileSync('src/worker/recognizer-set.ts','utf8');
 recognizerSet=recognizerSet.replace("constructor(singleModel = false) {\n    this.singleModel = singleModel\n  }","constructor(singleModel = false, mobileModel: RecModelKey = 'recognition100') {\n    this.singleModel = singleModel\n    this.mobileModel = mobileModel\n  }");
 recognizerSet=recognizerSet.replace("readonly singleModel: boolean","readonly singleModel: boolean\n  private readonly mobileModel: RecModelKey");
 recognizerSet=recognizerSet.replace("return this.singleModel ? ['recognition100'] : REC_MODEL_KEYS","return this.singleModel ? [this.mobileModel] : REC_MODEL_KEYS");
-recognizerSet=recognizerizerSet;
+// keep patched recognizer set source
 recognizerSet=recognizerSet.replace("this.singleModel ? 'recognition100' : key","this.singleModel ? this.mobileModel : key");
 fs.writeFileSync('src/worker/recognizer-set.ts',recognizerSet);
 
