@@ -446,17 +446,12 @@ $("restoreFile").onchange=async e=>{const file=e.target.files[0];if(!file)return
 $("backup").onclick=async()=>{const b=$("backup");b.disabled=true;b.textContent="写真も含めて作成中…";try{const rows=[];for(let offset=0;;offset+=500){const {data:batch,error}=await client.from("gifts").select("*").order("received_date",{ascending:false}).order("created_at",{ascending:false}).range(offset,offset+499);if(error)throw error;rows.push(...(batch||[]));if(!batch||batch.length<500)break}const records=[];for(const row of rows){let photo=null;if(row.photo_path){const {data:u,error:ue}=await client.storage.from("gift-photos").createSignedUrl(row.photo_path,300);if(ue)throw ue;const response=await fetch(u.signedUrl);if(!response.ok)throw new Error("写真取得失敗："+row.item_name);const blob=await response.blob();photo={mime:blob.type||"image/jpeg",base64:await blobToBase64(blob)}}records.push({row,photo})}const payload={format:"gift-log-backup-v1",created_at:new Date().toISOString(),records};const url=URL.createObjectURL(new Blob([JSON.stringify(payload)],{type:"application/json"}));const a=document.createElement("a");a.href=url;a.download="gift-log-backup-"+today()+".json";a.click();setTimeout(()=>URL.revokeObjectURL(url),30000)}catch(e){alert("バックアップ失敗："+e.message)}finally{b.disabled=false;b.textContent="バックアップ出力（写真込み）"}};
 $("back").onclick=()=>show("list");
 if("serviceWorker" in navigator){
- navigator.serviceWorker.addEventListener("controllerchange",()=>{
-  if(sessionStorage.getItem("gift-log-sw-reload")!=="1"){
-   sessionStorage.setItem("gift-log-sw-reload","1");
-   location.reload();
-  }
- });
+ // Do not reload the page on controllerchange: it discards an in-progress
+ // registration form and can interrupt the on-device OCR model startup.
  window.addEventListener("load",async()=>{
   try{
    const registration=await navigator.serviceWorker.register("./sw.js",{updateViaCache:"none"});
    await registration.update();
-   if(sessionStorage.getItem("gift-log-sw-reload")==="1")sessionStorage.removeItem("gift-log-sw-reload");
   }catch(e){console.warn("Service Worker update failed",e)}
  });
 }
