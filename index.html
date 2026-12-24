@@ -199,7 +199,13 @@ $("bulkDeleteRun").onclick=async()=>{
 
 async function loadStaff(){
   const box=$("staffRows");box.textContent="読み込み中…";
-  const {data:rows,error}=await client.from("staff_profiles").select("user_id,email,role,is_active,notification_enabled,created_at").order("created_at");
+  let {data:rows,error}=await client.from("staff_profiles").select("user_id,email,role,is_active,notification_enabled,created_at").order("created_at");
+  // 旧Supabaseスキーマ（notification_enabled列未追加）でもスタッフ一覧を表示できるようにする
+  let hasNotificationColumn=!error;
+  if(error && /notification_enabled|column .* does not exist|schema cache/i.test(error.message||"")){
+    const fallback=await client.from("staff_profiles").select("user_id,email,role,is_active,created_at").order("created_at");
+    rows=fallback.data;error=fallback.error;hasNotificationColumn=false;
+  }
   if(error){box.textContent="スタッフ一覧を取得できません："+error.message;return}
   if(!rows?.length){box.textContent="スタッフはいません。";return}
   box.innerHTML="";
@@ -219,12 +225,14 @@ async function loadStaff(){
       row.role=select.value;msg.textContent="権限を更新しました。";
       await checkAdmin();
     };
-    const notifyWrap=document.createElement("label");notifyWrap.style.cssText="display:flex;align-items:center;gap:8px;margin-top:12px;font-size:13px";
-    const notify=document.createElement("input");notify.type="checkbox";notify.checked=!!row.notification_enabled;notify.style.cssText="width:20px;height:20px;margin:0";
-    const notifyText=document.createElement("span");notifyText.textContent="新規登録の通知を受け取る対象にする";
-    notify.onchange=async()=>{notify.disabled=true;msg.textContent="通知対象を更新中…";const {error}=await client.from("staff_profiles").update({notification_enabled:notify.checked}).eq("user_id",row.user_id);notify.disabled=false;if(error){notify.checked=!!row.notification_enabled;msg.textContent="通知対象を変更できません："+error.message;return}row.notification_enabled=notify.checked;msg.textContent=notify.checked?"このスタッフを通知対象にしました。":"このスタッフを通知対象から外しました。"};
-    notifyWrap.append(notify,notifyText);
-    el.append(label,select,state,status,notifyWrap,msg);box.append(el);
+    if(hasNotificationColumn){
+      const notifyWrap=document.createElement("label");notifyWrap.style.cssText="display:flex;align-items:center;gap:8px;margin-top:12px;font-size:13px";
+      const notify=document.createElement("input");notify.type="checkbox";notify.checked=!!row.notification_enabled;notify.style.cssText="width:20px;height:20px;margin:0";
+      const notifyText=document.createElement("span");notifyText.textContent="新規登録の通知を受け取る対象にする";
+      notify.onchange=async()=>{notify.disabled=true;msg.textContent="通知対象を更新中…";const {error}=await client.from("staff_profiles").update({notification_enabled:notify.checked}).eq("user_id",row.user_id);notify.disabled=false;if(error){notify.checked=!!row.notification_enabled;msg.textContent="通知対象を変更できません："+error.message;return}row.notification_enabled=notify.checked;msg.textContent=notify.checked?"このスタッフを通知対象にしました。":"このスタッフを通知対象から外しました。"};
+      notifyWrap.append(notify,notifyText);el.append(notifyWrap);
+    }
+    el.append(label,select,state,status,msg);box.append(el);
   });
 }
 $("inviteStaffBtn").onclick=async()=>{const btn=$("inviteStaffBtn"),email=$("staffInviteEmail").value.trim();if(!email){$("inviteStaffMsg").textContent="メールアドレスを入力してください。";return}btn.disabled=true;btn.textContent="招待メール送信中…";$("inviteStaffMsg").textContent="";try{const {data:result,error}=await client.functions.invoke("invite-staff",{body:{email}});if(error)throw error;if(result?.error)throw new Error(result.error);$("inviteStaffMsg").textContent=(result?.email||email)+" に招待メールを送信しました。";$("staffInviteEmail").value="";await loadStaff()}catch(e){$("inviteStaffMsg").textContent="招待できませんでした："+(e.message||"エラー");}finally{btn.disabled=false;btn.textContent="スタッフを招待"}};
